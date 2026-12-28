@@ -28,129 +28,129 @@ jobs:
           mkdir -p app/src/main/java/com/foxadda/webview app/src/main/res/values
 
           cat << 'EOF' > gradle.properties
-android.useAndroidX=true
-android.enableJetifier=true
-EOF
+          android.useAndroidX=true
+          android.enableJetifier=true
+          EOF
 
           cat << 'EOF' > settings.gradle
-rootProject.name = "FoxAddaWebView"
-include ':app'
-EOF
+          rootProject.name = "FoxAddaWebView"
+          include ':app'
+          EOF
 
           cat << 'EOF' > build.gradle
-buildscript {
-  repositories { google(); mavenCentral() }
-  dependencies { classpath 'com.android.tools.build:gradle:8.2.2' }
-}
-allprojects {
-  repositories { google(); mavenCentral() }
-}
-EOF
+          buildscript {
+            repositories { google(); mavenCentral() }
+            dependencies { classpath 'com.android.tools.build:gradle:8.2.2' }
+          }
+          allprojects {
+            repositories { google(); mavenCentral() }
+          }
+          EOF
 
           cat << 'EOF' > app/build.gradle
-plugins { id 'com.android.application' }
-android {
-  namespace "com.foxadda.webview"
-  compileSdk 34
-  defaultConfig {
-    applicationId "com.foxadda.webview"
-    minSdk 23
-    targetSdk 34
-    versionCode 1
-    versionName "1.0"
-  }
-  buildTypes {
-    release { minifyEnabled false }
-  }
-}
-dependencies {
-  implementation 'androidx.appcompat:appcompat:1.6.1'
-  implementation 'androidx.webkit:webkit:1.10.0'
-}
-EOF
+          plugins { id 'com.android.application' }
+          android {
+            namespace "com.foxadda.webview"
+            compileSdk 34
+            defaultConfig {
+              applicationId "com.foxadda.webview"
+              minSdk 23
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
+            }
+            buildTypes {
+              release { minifyEnabled false }
+            }
+          }
+          dependencies {
+            implementation 'androidx.appcompat:appcompat:1.6.1'
+            implementation 'androidx.webkit:webkit:1.10.0'
+          }
+          EOF
 
           cat << 'EOF' > app/src/main/res/values/strings.xml
-<resources>
-  <string name="app_name">Fox Adda</string>
-</resources>
-EOF
+          <resources>
+            <string name="app_name">Fox Adda</string>
+          </resources>
+          EOF
 
           cat << 'EOF' > app/src/main/AndroidManifest.xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <uses-permission android:name="android.permission.INTERNET" />
-  <application
-    android:label="@string/app_name"
-    android:usesCleartextTraffic="true"
-    android:theme="@style/Theme.AppCompat.NoActionBar">
-    <activity android:name=".MainActivity" android:exported="true">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-    </activity>
-  </application>
-</manifest>
-EOF
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET" />
+            <application
+              android:label="@string/app_name"
+              android:usesCleartextTraffic="true"
+              android:theme="@style/Theme.AppCompat.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
 
           cat << 'EOF' > app/src/main/java/com/foxadda/webview/MainActivity.java
-package com.foxadda.webview;
+          package com.foxadda.webview;
 
-import android.net.Uri;
-import android.os.Bundle;
-import android.webkit.ValueCallback;
-import android.webkit.WebChromeClient;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AppCompatActivity;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.activity.result.ActivityResultLauncher;
+          import androidx.activity.result.contract.ActivityResultContracts;
+          import androidx.appcompat.app.AppCompatActivity;
 
-public class MainActivity extends AppCompatActivity {
-  private WebView webView;
-  private ValueCallback<Uri[]> filePathCallback;
+          public class MainActivity extends AppCompatActivity {
+            private WebView webView;
+            private ValueCallback<Uri[]> filePathCallback;
 
-  private final ActivityResultLauncher<String[]> fileChooserLauncher =
-    registerForActivityResult(new ActivityResultContracts.OpenMultipleDocuments(), uris -> {
-      if (filePathCallback != null) {
-        Uri[] results = (uris != null && !uris.isEmpty()) ? uris.toArray(new Uri[0]) : null;
-        filePathCallback.onReceiveValue(results);
-        filePathCallback = null;
-      }
-    });
+            private final ActivityResultLauncher<String[]> fileChooserLauncher =
+              registerForActivityResult(new ActivityResultContracts.OpenMultipleDocuments(), uris -> {
+                if (filePathCallback != null) {
+                  Uri[] results = (uris != null && !uris.isEmpty()) ? uris.toArray(new Uri[0]) : null;
+                  filePathCallback.onReceiveValue(results);
+                  filePathCallback = null;
+                }
+              });
 
-  @Override
-  protected void onCreate(Bundle savedInstanceState) {
-    super.onCreate(savedInstanceState);
-    webView = new WebView(this);
-    setContentView(webView);
+            @Override
+            protected void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              webView = new WebView(this);
+              setContentView(webView);
 
-    WebSettings s = webView.getSettings();
-    s.setJavaScriptEnabled(true);
-    s.setDomStorageEnabled(true);
-    s.setAllowFileAccess(true);
+              WebSettings s = webView.getSettings();
+              s.setJavaScriptEnabled(true);
+              s.setDomStorageEnabled(true);
+              s.setAllowFileAccess(true);
 
-    webView.setWebViewClient(new WebViewClient());
-    webView.setWebChromeClient(new WebChromeClient() {
-      @Override
-      public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-        if (filePathCallback != null) filePathCallback.onReceiveValue(null);
-        filePathCallback = callback;
-        fileChooserLauncher.launch(new String[]{"image/*"});
-        return true;
-      }
-    });
+              webView.setWebViewClient(new WebViewClient());
+              webView.setWebChromeClient(new WebChromeClient() {
+                @Override
+                public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                  if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                  filePathCallback = callback;
+                  fileChooserLauncher.launch(new String[]{"image/*"});
+                  return true;
+                }
+              });
 
-    webView.loadUrl("https://fox-adda.onrender.com/");
-  }
+              webView.loadUrl("https://fox-adda.onrender.com/");
+            }
 
-  @Override
-  public void onBackPressed() {
-    if (webView.canGoBack()) webView.goBack();
-    else super.onBackPressed();
-  }
-}
-EOF
+            @Override
+            public void onBackPressed() {
+              if (webView.canGoBack()) webView.goBack();
+              else super.onBackPressed();
+            }
+          }
+          EOF
 
       - name: Setup Gradle Wrapper & Build Debug APK
         run: |
