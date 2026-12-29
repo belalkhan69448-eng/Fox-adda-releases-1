@@ -11,6 +11,7 @@ jobs:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -25,11 +26,19 @@ jobs:
 
       - name: Scaffold Android WebView Project
         run: |
-          mkdir -p app/src/main/java/com/foxadda/webview app/src/main/res/values
+          mkdir -p app/src/main/java/com/foxadda/webview \
+            app/src/main/res/values \
+            app/src/main/res/mipmap-mdpi \
+            app/src/main/res/mipmap-hdpi \
+            app/src/main/res/mipmap-xhdpi \
+            app/src/main/res/mipmap-xxhdpi \
+            app/src/main/res/mipmap-xxxhdpi \
+            gradle/wrapper
 
           cat << 'EOF' > gradle.properties
           android.useAndroidX=true
           android.enableJetifier=true
+          org.gradle.jvmargs=-Xmx2048m
           EOF
 
           cat << 'EOF' > settings.gradle
@@ -47,6 +56,22 @@ jobs:
           }
           EOF
 
+          cat << 'EOF' > gradle/wrapper/gradle-wrapper.properties
+          distributionBase=GRADLE_USER_HOME
+          distributionPath=wrapper/dists
+          distributionUrl=https\://services.gradle.org/distributions/gradle-8.4-bin.zip
+          zipStoreBase=GRADLE_USER_HOME
+          zipStorePath=wrapper/dists
+          EOF
+
+          cat << 'EOF' > gradlew
+          #!/usr/bin/env sh
+          set -e
+          APP_HOME="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+          exec java -Xmx2048m -jar "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" "$@"
+          EOF
+          chmod +x gradlew
+
           cat << 'EOF' > app/build.gradle
           plugins { id 'com.android.application' }
           android {
@@ -59,12 +84,20 @@ jobs:
               versionCode 1
               versionName "1.0"
             }
+            compileOptions {
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+            }
             buildTypes {
-              release { minifyEnabled false }
+              release {
+                minifyEnabled false
+                signingConfig signingConfigs.debug
+              }
             }
           }
           dependencies {
             implementation 'androidx.appcompat:appcompat:1.6.1'
+            implementation 'androidx.activity:activity:1.8.2'
             implementation 'androidx.webkit:webkit:1.10.0'
           }
           EOF
@@ -80,6 +113,8 @@ jobs:
             <uses-permission android:name="android.permission.INTERNET" />
             <application
               android:label="@string/app_name"
+              android:icon="@mipmap/ic_launcher"
+              android:roundIcon="@mipmap/ic_launcher"
               android:usesCleartextTraffic="true"
               android:theme="@style/Theme.AppCompat.NoActionBar">
               <activity android:name=".MainActivity" android:exported="true">
@@ -134,7 +169,10 @@ jobs:
               webView.setWebChromeClient(new WebChromeClient() {
                 @Override
                 public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                  if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                  if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                  }
                   filePathCallback = callback;
                   fileChooserLauncher.launch(new String[]{"image/*"});
                   return true;
@@ -146,19 +184,58 @@ jobs:
 
             @Override
             public void onBackPressed() {
-              if (webView.canGoBack()) webView.goBack();
+              if (webView != null && webView.canGoBack()) webView.goBack();
               else super.onBackPressed();
             }
           }
           EOF
 
-      - name: Setup Gradle Wrapper & Build Debug APK
+      - name: Apply App Icon
         run: |
-          gradle wrapper --gradle-version 8.4 --distribution-type bin
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          if [ -f "fox_adda_logo.jpg" ]; then
+            python3 - << 'PY'
+          import glob, os, shutil
+          src = "fox_adda_logo.jpg"
+          dirs = sorted(glob.glob("app/src/main/res/mipmap-*"))
+          try:
+            from PIL import Image
+            img = Image.open(src).convert("RGBA")
+            sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+            }
+            for d in dirs:
+              name = os.path.basename(d)
+              sz = sizes.get(name, 192)
+              resized = img.resize((sz, sz), Image.Resampling.LANCZOS)
+              resized.save(os.path.join(d, "ic_launcher.png"), format="PNG")
+          except Exception:
+            for d in dirs:
+              shutil.copyfile(src, os.path.join(d, "ic_launcher.jpg"))
+          PY
+            if [ -f "app/src/main/res/mipmap-mdpi/ic_launcher.jpg" ]; then
+              sed -i 's/@mipmap\/ic_launcher/@mipmap\/ic_launcher/g' app/src/main/AndroidManifest.xml
+              python3 - << 'PY'
+          p = "app/src/main/AndroidManifest.xml"
+          txt = open(p).read().replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher.jpg"').replace('android:roundIcon="@mipmap/ic_launcher"', 'android:roundIcon="@mipmap/ic_launcher.jpg"')
+          open(p, "w").write(txt)
+          PY
+            fi
+          fi
+
+      - name: Ensure Gradle Wrapper JAR & Build Release APK
+        run: |
+          if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ]; then
+            curl -fsSL -o gradle/wrapper/gradle-wrapper.jar \
+              https://raw.githubusercontent.com/gradle/gradle/v8.4.0/gradle/wrapper/gradle-wrapper.jar
+          fi
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: fox-adda-webview-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/*.apk
