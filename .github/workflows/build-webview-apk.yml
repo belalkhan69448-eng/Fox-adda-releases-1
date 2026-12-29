@@ -186,11 +186,41 @@ jobs:
             echo "fox_adda_logo.jpg not found"
             exit 1
           fi
-          ffmpeg -loglevel error -y -i "$SRC" -vf "scale=48:48" app/src/main/res/mipmap-mdpi/ic_launcher.png
-          ffmpeg -loglevel error -y -i "$SRC" -vf "scale=72:72" app/src/main/res/mipmap-hdpi/ic_launcher.png
-          ffmpeg -loglevel error -y -i "$SRC" -vf "scale=96:96" app/src/main/res/mipmap-xhdpi/ic_launcher.png
-          ffmpeg -loglevel error -y -i "$SRC" -vf "scale=144:144" app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-          ffmpeg -loglevel error -y -i "$SRC" -vf "scale=192:192" app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+          mkdir -p /tmp/iconGen
+          cat << 'EOF' > /tmp/iconGen/IconGen.java
+          import java.awt.Graphics2D;
+          import java.awt.RenderingHints;
+          import java.awt.image.BufferedImage;
+          import java.io.File;
+          import javax.imageio.ImageIO;
+
+          public class IconGen {
+            public static void main(String[] args) throws Exception {
+              BufferedImage src = ImageIO.read(new File(args[0]));
+              if (src == null) throw new RuntimeException("Cannot read image: " + args[0]);
+              String[][] targets = {
+                {"app/src/main/res/mipmap-mdpi/ic_launcher.png", "48"},
+                {"app/src/main/res/mipmap-hdpi/ic_launcher.png", "72"},
+                {"app/src/main/res/mipmap-xhdpi/ic_launcher.png", "96"},
+                {"app/src/main/res/mipmap-xxhdpi/ic_launcher.png", "144"},
+                {"app/src/main/res/mipmap-xxxhdpi/ic_launcher.png", "192"}
+              };
+              for (String[] t : targets) {
+                int size = Integer.parseInt(t[1]);
+                BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g = out.createGraphics();
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                g.drawImage(src, 0, 0, size, size, null);
+                g.dispose();
+                ImageIO.write(out, "PNG", new File(t[0]));
+              }
+            }
+          }
+          EOF
+          javac /tmp/iconGen/IconGen.java
+          java -cp /tmp/iconGen IconGen "$SRC"
 
       - name: Build Release APK
         run: gradle assembleRelease --no-daemon --stacktrace
