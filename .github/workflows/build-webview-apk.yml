@@ -17,6 +17,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
+
       - name: Accept Android SDK Licenses
         run: |
           CMDLINE=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 2 -name sdkmanager 2>/dev/null | head -n 1)
@@ -32,8 +37,7 @@ jobs:
             app/src/main/res/mipmap-hdpi \
             app/src/main/res/mipmap-xhdpi \
             app/src/main/res/mipmap-xxhdpi \
-            app/src/main/res/mipmap-xxxhdpi \
-            gradle/wrapper
+            app/src/main/res/mipmap-xxxhdpi
 
           cat << 'EOF' > gradle.properties
           android.useAndroidX=true
@@ -55,22 +59,6 @@ jobs:
             repositories { google(); mavenCentral() }
           }
           EOF
-
-          cat << 'EOF' > gradle/wrapper/gradle-wrapper.properties
-          distributionBase=GRADLE_USER_HOME
-          distributionPath=wrapper/dists
-          distributionUrl=https\://services.gradle.org/distributions/gradle-8.4-bin.zip
-          zipStoreBase=GRADLE_USER_HOME
-          zipStorePath=wrapper/dists
-          EOF
-
-          cat << 'EOF' > gradlew
-          #!/usr/bin/env sh
-          set -e
-          APP_HOME="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-          exec java -Xmx2048m -jar "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" "$@"
-          EOF
-          chmod +x gradlew
 
           cat << 'EOF' > app/build.gradle
           plugins { id 'com.android.application' }
@@ -192,30 +180,20 @@ jobs:
 
       - name: Apply App Icon
         run: |
+          set -e
           SRC="fox_adda_logo.jpg"
           if [ ! -f "$SRC" ]; then
             echo "fox_adda_logo.jpg not found"
             exit 1
           fi
-          if command -v ffmpeg >/dev/null 2>&1; then
-            ffmpeg -y -i "$SRC" -vf "scale=48:48" app/src/main/res/mipmap-mdpi/ic_launcher.png
-            ffmpeg -y -i "$SRC" -vf "scale=72:72" app/src/main/res/mipmap-hdpi/ic_launcher.png
-            ffmpeg -y -i "$SRC" -vf "scale=96:96" app/src/main/res/mipmap-xhdpi/ic_launcher.png
-            ffmpeg -y -i "$SRC" -vf "scale=144:144" app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-            ffmpeg -y -i "$SRC" -vf "scale=192:192" app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          else
-            for d in app/src/main/res/mipmap-*; do
-              cp "$SRC" "$d/ic_launcher.png"
-            done
-          fi
+          ffmpeg -loglevel error -y -i "$SRC" -vf "scale=48:48" app/src/main/res/mipmap-mdpi/ic_launcher.png
+          ffmpeg -loglevel error -y -i "$SRC" -vf "scale=72:72" app/src/main/res/mipmap-hdpi/ic_launcher.png
+          ffmpeg -loglevel error -y -i "$SRC" -vf "scale=96:96" app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          ffmpeg -loglevel error -y -i "$SRC" -vf "scale=144:144" app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          ffmpeg -loglevel error -y -i "$SRC" -vf "scale=192:192" app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-      - name: Ensure Gradle Wrapper JAR & Build Release APK
-        run: |
-          if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ]; then
-            curl -fsSL -o gradle/wrapper/gradle-wrapper.jar \
-              https://raw.githubusercontent.com/gradle/gradle/v8.4.0/gradle/wrapper/gradle-wrapper.jar
-          fi
-          ./gradlew assembleRelease --no-daemon --stacktrace
+      - name: Build Release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
